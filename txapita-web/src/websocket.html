@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <title>Txapita Ride - Teste WebSocket</title>
+    <style>
+        body { font-family: monospace; padding: 20px; background: #0d1117; color: #c9d1d9; }
+        h1 { color: #58a6ff; }
+        .card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+        button { background: #238636; color: white; border: 0; padding: 8px 16px; border-radius: 6px; cursor: pointer; margin-right: 8px; }
+        button:hover { background: #2ea043; }
+        #log { background: #010409; border: 1px solid #30363d; border-radius: 8px; padding: 12px; height: 400px; overflow-y: auto; font-size: 12px; }
+        .msg { padding: 4px 0; border-bottom: 1px solid #21262d; }
+        .evento { color: #7ee787; font-weight: bold; }
+        .timestamp { color: #8b949e; }
+    </style>
+</head>
+<body>
+    <h1>🚦 Txapita Ride - Teste WebSocket</h1>
+
+    <div class="card">
+        <label><b>Motorista ID:</b></label>
+        <input type="number" id="motoristaId" value="4" style="width: 80px; padding: 4px;">
+        <button onclick="subscreverMotorista()">Subscrever Motorista</button>
+        <button onclick="subscreverCorrida()">Subscrever Corrida ID:</button>
+        <input type="number" id="corridaId" value="1" style="width: 80px; padding: 4px;">
+        <button onclick="subscreverTodos()">Subscrever Todos os Motoristas</button>
+        <button onclick="limparLog()" style="background: #6e7681;">Limpar</button>
+    </div>
+
+    <div id="log"></div>
+
+    <script src="vendor/websocket/sockjs.min.js"></script>
+    <script src="vendor/websocket/stomp.min.js"></script>
+    <script src="config.js"></script>
+    <script>
+        const log = document.getElementById('log');
+        let stompClient = null;
+
+        function addLog(html) {
+            const t = new Date().toLocaleTimeString();
+            log.innerHTML = `<div class="msg"><span class="timestamp">[${t}]</span> ${html}</div>` + log.innerHTML;
+        }
+
+        function conectar() {
+            const API = (window.TXAPITA_API_URL || '').replace(/\/+$/, '');
+            const socket = new SockJS(`${API}/ws`);
+            stompClient = Stomp.over(socket);
+            stompClient.debug = null;
+            stompClient.connect({}, () => {
+                addLog('✅ <b>Conectado ao WebSocket</b>');
+            }, (err) => {
+                addLog('❌ Erro: ' + err);
+            });
+        }
+
+        function subscreverMotorista() {
+            const id = document.getElementById('motoristaId').value;
+            stompClient.subscribe('/topic/motorista/' + id, (msg) => {
+                const data = JSON.parse(msg.body);
+                addLog(`📱 <span class="evento">${data.evento}</span> → motorista ${id}<br><pre>${JSON.stringify(data.corrida, null, 2)}</pre>`);
+            });
+            addLog(`🎧 Subscrito em /topic/motorista/${id}`);
+        }
+
+        function subscreverCorrida() {
+            const id = document.getElementById('corridaId').value;
+            stompClient.subscribe('/topic/corrida/' + id, (msg) => {
+                const data = JSON.parse(msg.body);
+                addLog(`🚗 <span class="evento">${data.evento}</span> → corrida ${id}<br><pre>${JSON.stringify(data.corrida, null, 2)}</pre>`);
+            });
+            addLog(`🎧 Subscrito em /topic/corrida/${id}`);
+        }
+
+        function subscreverTodos() {
+            stompClient.subscribe('/topic/motoristas', (msg) => {
+                const data = JSON.parse(msg.body);
+                addLog(`📢 <span class="evento">${data.evento}</span><br><pre>${JSON.stringify(data.dados, null, 2)}</pre>`);
+            });
+            addLog('🎧 Subscrito em /topic/motoristas');
+        }
+
+        function limparLog() { log.innerHTML = ''; }
+
+        conectar();
+    </script>
+</body>
+</html>

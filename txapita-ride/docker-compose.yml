@@ -1,0 +1,54 @@
+# ============================================================
+# Txapita Ride - Ambiente de Desenvolvimento Local
+# ============================================================
+# Sobe:
+#   - PostgreSQL 16 + PostGIS 3.4 (com extensão espacial)
+#   - pgAdmin 4 (interface web para gerir a BD) - opcional
+# ============================================================
+
+services:
+
+  # ------------------------------------------------------------
+  # PostgreSQL + PostGIS
+  # ------------------------------------------------------------
+  postgres:
+    image: postgis/postgis:16-3.4
+    container_name: txapita-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: txapita_ride
+      POSTGRES_USER: txapita
+      POSTGRES_PASSWORD: txapita_dev_2026
+      TZ: Africa/Maputo
+      PGTZ: Africa/Maputo
+    ports:
+      - "5433:5432"
+    volumes:
+      - txapita_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U txapita -d txapita_ride"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ------------------------------------------------------------
+  # pgAdmin (interface web para gerir a BD) - OPCIONAL
+  # Acede em: http://localhost:5050
+  # Email: admin@txapita.mz | Password: admin
+  # ------------------------------------------------------------
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: txapita-pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@txapita.mz
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+    ports:
+      - "5050:80"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  txapita_pgdata:

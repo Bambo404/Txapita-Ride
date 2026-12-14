@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Txapita Admin</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<!-- ============================================================
+     ECRÃ DE LOGIN
+     ============================================================ -->
+<div id="ecra-login" class="ecra ativo">
+    <div class="login-box">
+        <div class="logo">
+            <div class="logo-icon">🚖</div>
+            <h1>Txapita Admin</h1>
+            <p>Painel de Administração</p>
+        </div>
+        <div class="campo">
+            <label>Email</label>
+            <input type="email" id="login-email" placeholder="admin@txapita.mz" value="admin@txapita.mz">
+        </div>
+        <div class="campo">
+            <label>Palavra-passe</label>
+            <input type="password" id="login-senha" placeholder="••••••••" value="admin123">
+        </div>
+        <button class="btn-entrar" onclick="fazerLogin()">Entrar no painel</button>
+        <p class="erro" id="login-erro"></p>
+    </div>
+</div>
+
+<!-- ============================================================
+     ECRÃ PRINCIPAL — LAYOUT COM SIDEBAR
+     ============================================================ -->
+<div id="ecra-app" class="ecra">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-logo">🚖</div>
+            <div>
+                <div class="sidebar-title">Txapita Admin</div>
+                <div class="sidebar-sub">Maxixe</div>
+            </div>
+        </div>
+        <nav class="sidebar-nav">
+            <button class="nav-item ativo" data-tab="dashboard" onclick="mudarTab('dashboard')">
+                <span class="nav-icon">📊</span>
+                <span>Dashboard</span>
+            </button>
+            <button class="nav-item" data-tab="motoristas" onclick="mudarTab('motoristas')">
+                <span class="nav-icon">🚗</span>
+                <span>Motoristas</span>
+                <span class="nav-badge" id="badge-motoristas"></span>
+            </button>
+            <button class="nav-item" data-tab="pagamentos" onclick="mudarTab('pagamentos')">
+                <span class="nav-icon">💳</span>
+                <span>Pagamentos</span>
+                <span class="nav-badge" id="badge-pagamentos"></span>
+            </button>
+            <button class="nav-item" data-tab="planos" onclick="mudarTab('planos')">
+                <span class="nav-icon">📋</span>
+                <span>Planos</span>
+            </button>
+            <button class="nav-item" data-tab="corridas" onclick="mudarTab('corridas')">
+                <span class="nav-icon">🛣️</span>
+                <span>Corridas</span>
+            </button>
+        </nav>
+        <div class="sidebar-footer">
+            <div class="admin-info">
+                <div class="admin-avatar">A</div>
+                <div>
+                    <div class="admin-nome" id="admin-nome">—</div>
+                    <div class="admin-email" id="admin-email">—</div>
+                </div>
+            </div>
+            <button class="btn-sair" onclick="terminarSessao()">⏻ Sair</button>
+        </div>
+    </aside>
+
+    <!-- CONTEÚDO -->
+    <main class="main">
+        <!-- TOPBAR -->
+        <header class="topbar">
+            <h1 class="topbar-titulo" id="topbar-titulo">Dashboard</h1>
+            <div class="topbar-acoes">
+                <button class="btn-icon" onclick="recarregarTab()" title="Recarregar">🔄</button>
+            </div>
+        </header>
+
+        <!-- ========== TAB DASHBOARD ========== -->
+        <div id="tab-dashboard" class="tab ativo">
+            <div class="metricas-grid">
+                <div class="metrica-card">
+                    <div class="metrica-icon" style="background:#E6F7EF;color:#00A85E">🚗</div>
+                    <div class="metrica-info">
+                        <div class="metrica-label">Motoristas</div>
+                        <div class="metrica-valor" id="m-total-motoristas">—</div>
+                        <div class="metrica-detalhe">
+                            <span id="m-motoristas-online">—</span> online · 
+                            <span id="m-motoristas-pendentes">—</span> pendentes
+                        </div>
+                    </div>
+                </div>
+                <div class="metrica-card">
+                    <div class="metrica-icon" style="background:#FFF7E6;color:#F6AD55">👥</div>
+                    <div class="metrica-info">
+                        <div class="metrica-label">Passageiros</div>
+                        <div class="metrica-valor" id="m-total-passageiros">—</div>
+                        <div class="metrica-detalhe">Total registados</div>
+                    </div>
+                </div>
+                <div class="metrica-card">
+                    <div class="metrica-icon" style="background:#E6F0FF;color:#3B82F6">🛣️</div>
+                    <div class="metrica-info">
+                        <div class="metrica-label">Corridas hoje</div>
+                        <div class="metrica-valor" id="m-corridas-hoje">—</div>
+                        <div class="metrica-detalhe">
+                            <span id="m-corridas-andamento">—</span> em andamento
+                        </div>
+                    </div>
+                </div>
+                <div class="metrica-card">
+                    <div class="metrica-icon" style="background:#FFE6E6;color:#E53E3E">💰</div>
+                    <div class="metrica-info">
+                        <div class="metrica-label">Receita mês</div>
+                        <div class="metrica-valor" id="m-receita-mes">—</div>
+                        <div class="metrica-detalhe">
+                            <span id="m-pagamentos-pendentes">—</span> pagamentos pendentes
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dashboard-secoes">
+                <div class="card">
+                    <h2 class="card-titulo">🚨 Ações rápidas</h2>
+                    <div class="acoes-rapidas">
+                        <button class="acao-btn" onclick="mudarTab('motoristas')">
+                            <span class="acao-icon">✅</span>
+                            <div>
+                                <div class="acao-titulo">Aprovar motoristas</div>
+                                <div class="acao-desc" id="acao-pendentes">—</div>
+                            </div>
+                        </button>
+                        <button class="acao-btn" onclick="mudarTab('pagamentos')">
+                            <span class="acao-icon">💳</span>
+                            <div>
+                                <div class="acao-titulo">Aprovar pagamentos</div>
+                                <div class="acao-desc" id="acao-pagamentos">—</div>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== TAB MOTORISTAS ========== -->
+        <div id="tab-motoristas" class="tab">
+            <div class="filtros">
+                <button class="filtro ativo" data-status="" onclick="filtrarMotoristas('')">Todos</button>
+                <button class="filtro" data-status="PENDENTE" onclick="filtrarMotoristas('PENDENTE')">Pendentes</button>
+                <button class="filtro" data-status="APROVADO" onclick="filtrarMotoristas('APROVADO')">Aprovados</button>
+                <button class="filtro" data-status="REJEITADO" onclick="filtrarMotoristas('REJEITADO')">Rejeitados</button>
+                <button class="filtro" data-status="BANIDO" onclick="filtrarMotoristas('BANIDO')">Banidos</button>
+            </div>
+            <div id="lista-motoristas" class="lista"></div>
+        </div>
+
+        <!-- ========== TAB PAGAMENTOS ========== -->
+        <div id="tab-pagamentos" class="tab">
+            <div class="card">
+                <h2 class="card-titulo">💳 Pagamentos pendentes de aprovação</h2>
+                <div id="lista-pagamentos" class="lista"></div>
+            </div>
+        </div>
+
+        <!-- ========== TAB PLANOS ========== -->
+        <div id="tab-planos" class="tab">
+            <div class="card">
+                <h2 class="card-titulo">📋 Planos disponíveis</h2>
+                <div id="lista-planos" class="lista"></div>
+            </div>
+        </div>
+
+        <!-- ========== TAB CORRIDAS ========== -->
+        <div id="tab-corridas" class="tab">
+            <div class="card">
+                <h2 class="card-titulo">🛣️ Últimas corridas</h2>
+                <div id="lista-corridas" class="lista"></div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="config.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

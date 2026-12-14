@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#00A85E">
+    <title>Txapita Ride</title>
+    <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
+    <link rel="stylesheet" href="vendor/markercluster/MarkerCluster.css" />
+    <link rel="stylesheet" href="vendor/markercluster/MarkerCluster.Default.css" />
+    <link rel="stylesheet" href="passageiro.css" />
+</head>
+<body>
+
+<!-- ============================================================
+     LOGIN
+     ============================================================ -->
+<div id="ecra-login" class="ecra ativo">
+    <div id="mapa-login"></div>
+    <div class="login-overlay"></div>
+
+    <div class="login-box">
+        <div class="logo">
+            <div class="logo-icon">🚖</div>
+            <h1>Txapita Ride</h1>
+            <p>App do Passageiro</p>
+        </div>
+
+        <div class="tabs">
+            <button class="tab ativo" data-tab="login">Entrar</button>
+            <button class="tab" data-tab="registo">Criar conta</button>
+        </div>
+
+        <div id="form-login" class="form ativo">
+            <div class="campo-icone">
+                <span class="icone">📱</span>
+                <input type="tel" id="login-telefone" placeholder="+258 84 000 0000" autocomplete="tel">
+            </div>
+            <div class="campo-icone">
+                <span class="icone">🔒</span>
+                <input type="password" id="login-senha" placeholder="Palavra-passe">
+            </div>
+            <button class="btn-primario" onclick="fazerLogin()">ENTRAR</button>
+            <p class="erro" id="login-erro"></p>
+        </div>
+
+        <div id="form-registo" class="form">
+            <div class="campo-icone">
+                <span class="icone">👤</span>
+                <input type="text" id="reg-nome" placeholder="Nome completo">
+            </div>
+            <div class="campo-icone">
+                <span class="icone">📱</span>
+                <input type="tel" id="reg-telefone" placeholder="+258 84 000 0000">
+            </div>
+            <div class="campo-icone">
+                <span class="icone">🔒</span>
+                <input type="password" id="reg-senha" placeholder="Palavra-passe (mín. 6)">
+            </div>
+            <button class="btn-primario" onclick="fazerRegisto()">CRIAR CONTA</button>
+            <p class="erro" id="reg-erro"></p>
+        </div>
+
+        <div class="login-badges">
+            <div class="login-badge"><span>🛡️</span> Seguro</div>
+            <div class="login-badge"><span>💳</span> M-Pesa</div>
+            <div class="login-badge"><span>📲</span> e-Mola</div>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================
+     ECRÃ MAPA
+     ============================================================ -->
+<div id="ecra-mapa" class="ecra">
+    <div id="mapa"></div>
+
+    <!-- Topbar flutuante -->
+    <div class="topbar">
+        <button class="btn-hamburguer" id="btn-hamburguer" onclick="toggleMenu()" title="Menu">
+            <span></span><span></span><span></span>
+        </button>
+        <div class="pill-ola">👋 <b id="nome-passageiro">—</b></div>
+        <div class="topbar-acoes">
+            <button class="btn-circular vermelho" onclick="acionarSOS()" title="SOS">🆘</button>
+            <button class="btn-circular" onclick="terminarSessao()" title="Sair">⏻</button>
+        </div>
+    </div>
+
+    <!-- FAB GPS -->
+    <button class="fab-gps" onclick="centrarNoGPS()" title="Onde estou?">🎯</button>
+
+    <!-- Indicação permanente do que está a ser escolhido no mapa -->
+    <div id="mapa-modo-banner" class="mapa-modo-banner" aria-live="polite" hidden>
+        <span id="mapa-modo-icone">📍</span>
+        <span id="mapa-modo-texto">Toca no mapa para escolher</span>
+        <button type="button" onclick="cancelarSelecaoMapa()" aria-label="Cancelar seleção">×</button>
+    </div>
+
+    <!-- Badge preço na rota (aparece após destino) -->
+    <div id="badge-preco" class="badge-preco" style="display:none;">
+        <span id="badge-valor">180 MT</span>
+    </div>
+
+    <!-- ============================================================
+         BOTTOM SHEET
+         ============================================================ -->
+    <div id="sheet" class="sheet">
+        <div class="sheet-handle" onclick="toggleSheet()"></div>
+
+        <!-- ========== ESTADO 1: PEDIR DESTINO ========== -->
+        <div id="sheet-pedir" class="sheet-estado ativo">
+            <!-- Card de origem -->
+            <div class="origem-card" id="origem-card">
+                <div class="origem-card-icone">📍</div>
+                <div class="origem-card-info">
+                    <div class="origem-card-label">A TUA LOCALIZAÇÃO</div>
+                    <div class="origem-card-valor" id="origem-card-valor">A obter GPS...</div>
+                </div>
+                <button class="origem-card-edit" onclick="editarOrigem()" title="Alterar">✎</button>
+            </div>
+            <div id="origem-opcoes" class="origem-opcoes" hidden>
+                <button type="button" onclick="obterLocalizacaoAtual()">Tentar GPS</button>
+                <button type="button" onclick="usarMaxixeCentro()">Usar Maxixe centro</button>
+                <button type="button" onclick="ativarMapaOrigem()">Escolher no mapa</button>
+            </div>
+
+            <h2 class="sheet-titulo">Para onde vais?</h2>
+
+            <button class="btn-pesquisa" onclick="abrirPesquisa()">
+                <span class="btn-pesquisa-icone">🔍</span>
+                <span class="btn-pesquisa-texto">Escreve o destino</span>
+                <span class="btn-pesquisa-seta">→</span>
+            </button>
+
+            <!-- Banner de chuva (escondido por defeito) -->
+            <div class="banner-chuva" id="banner-chuva" style="display:none;">
+                <div class="banner-chuva-icon">🌧️</div>
+                <div class="banner-chuva-info">
+                    <div class="banner-chuva-titulo">PREÇO DE CHUVA ATIVO</div>
+                    <div class="banner-chuva-desc" id="banner-chuva-desc">Os motoristas cobram mais durante a chuva.</div>
+                </div>
+            </div>
+
+            <div class="atalhos">
+                <button class="atalho" onclick="atalho('FACULDADE')">🎓 Faculdade</button>
+                <button class="atalho" onclick="atalho('MERCADO')">🛒 Mercado</button>
+                <button class="atalho" onclick="atalho('HOSPITAL')">🏥 Hospital</button>
+                <button class="atalho" onclick="atalho('BAIRRO')">🏘️ Bairro</button>
+            </div>
+
+            <button class="btn-mapa-link" onclick="ativarMapaDestino()">
+                📍 Ou escolhe no mapa
+            </button>
+        </div>
+
+        <!-- ========== ESTADO 2: VIAGEM CONFIGURADA ========== -->
+        <div id="sheet-trip" class="sheet-estado">
+            <h2 class="sheet-titulo">A tua viagem</h2>
+
+            <!-- Rota -->
+            <div class="rota">
+                <div class="rota-linha">
+                    <span class="dot verde"></span>
+                    <div class="rota-texto">
+                        <span class="rota-label">Origem</span>
+                        <span class="rota-valor" id="rota-origem">—</span>
+                    </div>
+                    <button class="btn-edit" onclick="editarOrigem()">✎</button>
+                </div>
+                <div class="rota-conector"></div>
+                <div class="rota-linha">
+                    <span class="dot laranja"></span>
+                    <div class="rota-texto">
+                        <span class="rota-label">Destino</span>
+                        <span class="rota-valor" id="rota-destino">—</span>
+                    </div>
+                    <button class="btn-edit" onclick="editarDestino()">✎</button>
+                </div>
+            </div>
+
+            <!-- Aviso de chuva -->
+            <div class="banner-chuva-mini" id="banner-chuva-mini" style="display:none;">
+                🌧️ Preço de chuva aplicado — motoristas aceitam mais rápido
+            </div>
+
+            <!-- Extras -->
+            <h4 class="sheet-subtitulo">Extras</h4>
+            <div class="extras">
+                <button class="extra" id="extra-bagagem" onclick="toggleBagagem()">
+                    <span class="extra-emoji">💼</span>
+                    <span class="extra-nome">Bagagem</span>
+                    <span class="extra-preco">+20</span>
+                </button>
+                <button class="extra" id="extra-urgente" onclick="toggleUrgente()">
+                    <span class="extra-emoji">⚡</span>
+                    <span class="extra-nome">Urgente</span>
+                    <span class="extra-preco">+30</span>
+                </button>
+            </div>
+
+            <!-- Veículos -->
+            <h4 class="sheet-subtitulo">Veículo</h4>
+            <div class="veiculos">
+                <button class="veiculo ativo" data-tipo="TXOPELA" data-base="130" onclick="escolherVeiculo('TXOPELA', 130)">
+                    <div class="veiculo-emoji">🛺</div>
+                    <div class="veiculo-nome">Txopela</div>
+                    <div class="veiculo-preco">130 MT</div>
+                </button>
+                <button class="veiculo" data-tipo="MOTO" data-base="100" onclick="escolherVeiculo('MOTO', 100)">
+                    <div class="veiculo-emoji">🏍️</div>
+                    <div class="veiculo-nome">Moto</div>
+                    <div class="veiculo-preco">100 MT</div>
+                </button>
+                <button class="veiculo" data-tipo="TAXI" data-base="250" onclick="escolherVeiculo('TAXI', 250)">
+                    <div class="veiculo-emoji">🚗</div>
+                    <div class="veiculo-nome">Conforto</div>
+                    <div class="veiculo-preco">250 MT</div>
+                </button>
+            </div>
+
+            <!-- Bottom bar: preço + pedir -->
+            <div class="bottom-bar">
+                <div class="preco-box">
+                    <span class="preco-label">Total</span>
+                    <span class="preco-valor" id="preco-total">180 MT</span>
+                </div>
+                <button id="btn-pedir" class="btn-pedir" onclick="pedirViagem()" disabled>
+                    <span id="btn-pedir-texto">Escolher origem</span>
+                    <span class="btn-pedir-seta">→</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================
+     MODAL DE PESQUISA (FULLSCREEN)
+     ============================================================ -->
+<div id="modal-pesquisa" class="modal-fullscreen">
+    <div class="modal-header">
+        <button class="btn-voltar" onclick="fecharPesquisa()">←</button>
+        <input type="text" id="input-pesquisa" placeholder="Para onde vais?"
+               autocomplete="off"
+               oninput="pesquisarTexto(this.value)">
+    </div>
+
+    <div class="modal-categorias" id="categorias">
+        <button class="cat" onclick="atalho('FACULDADE')">🎓 Faculdade</button>
+        <button class="cat" onclick="atalho('MERCADO')">🛒 Mercado</button>
+        <button class="cat" onclick="atalho('HOSPITAL')">🏥 Hospital</button>
+        <button class="cat" onclick="atalho('BAIRRO')">🏘️ Bairro</button>
+        <button class="cat" onclick="atalho('PRAIA')">🏖️ Praia</button>
+        <button class="cat" onclick="atalho('SERVICO')">🏛️ Serviço</button>
+    </div>
+
+    <div id="resultados-pesquisa" class="modal-resultados"></div>
+</div>
+
+<!-- ============================================================
+     ECRÃ ESPERA
+     ============================================================ -->
+<div id="ecra-espera" class="ecra">
+    <div class="espera-box">
+        <div class="pulso">🚖</div>
+        <h2>A procurar motorista</h2>
+        <p>A notificar motoristas próximos...</p>
+        <div class="oferta-info">
+            <span class="label">VALOR OFERECIDO</span>
+            <span class="valor-grande" id="espera-valor">180 MT</span>
+        </div>
+        <button class="btn-secundario" onclick="cancelarPedido()">Cancelar pedido</button>
+    </div>
+</div>
+
+<!-- ============================================================
+     ECRÃ ACEITE
+     ============================================================ -->
+<div id="ecra-aceite" class="ecra">
+    <div class="aceite-topo">
+        <h2>🚗 Motorista a caminho</h2>
+        <p id="motorista-nome">—</p>
+    </div>
+    <div id="mapa-aceite"></div>
+    <div class="pin-painel">
+        <!-- Card do motorista -->
+        <div class="motorista-card" id="motorista-card">
+            <div class="motorista-avatar">
+                <span id="motorista-avatar-letra">J</span>
+            </div>
+            <div class="motorista-info">
+                <div class="motorista-nome" id="motorista-card-nome">—</div>
+                <div class="motorista-detalhes">
+                    <span class="motorista-rating">
+                        ⭐ <span id="motorista-card-rating">—</span>
+                    </span>
+                    <span class="motorista-tipo" id="motorista-card-tipo">—</span>
+                </div>
+                <div class="motorista-matricula" id="motorista-card-matricula">—</div>
+            </div>
+            <div class="motorista-acoes">
+                <button class="btn-motorista-acao" onclick="ligarMotorista()" title="Ligar">📞</button>
+                <button class="btn-motorista-acao" onclick="abrirChatMotorista()" title="Chat">💬</button>
+            </div>
+        </div>
+
+        <div class="pin-box">
+            <span class="pin-label">PIN PARA O MOTORISTA</span>
+            <div class="pin" id="pin-mostrado">0000</div>
+            <span class="pin-hint">Dita este código ao motorista</span>
+        </div>
+        <button class="btn-secundario" onclick="cancelarViagem()">Cancelar viagem</button>
+    </div>
+</div>
+
+<!-- ============================================================
+     ECRÃ VIAGEM
+     ============================================================ -->
+<div id="ecra-viagem" class="ecra">
+    <div class="viagem-topo">
+        <h2>🛣️ Viagem em curso</h2>
+        <p>A caminho do destino</p>
+    </div>
+    <div id="mapa-viagem"></div>
+    <div class="viagem-painel">
+        <div class="valor-info">Valor: <b id="valor-final">180 MT</b></div>
+    </div>
+</div>
+
+<!-- ============================================================
+     ECRÃ AVALIAÇÃO
+     ============================================================ -->
+<div id="ecra-avaliacao" class="ecra">
+    <div class="avaliacao-box">
+        <div style="font-size:52px;">🎉</div>
+        <h2>Viagem concluída!</h2>
+        <p>Como foi a experiência?</p>
+        <div class="estrelas" id="estrelas">
+            <span data-nota="1">★</span>
+            <span data-nota="2">★</span>
+            <span data-nota="3">★</span>
+            <span data-nota="4">★</span>
+            <span data-nota="5">★</span>
+        </div>
+        <textarea id="comentario-avaliacao" placeholder="Comentário (opcional)" maxlength="500"></textarea>
+        <button class="btn-primario" onclick="enviarAvaliacao()">Enviar</button>
+        <button class="btn-secundario" onclick="saltarAvaliacao()">Saltar</button>
+    </div>
+</div>
+
+
+<!-- MODAL CONTRAPROPOSTA -->
+<div id="modal-contraproposta" class="modal-sheet">
+    <div class="modal-sheet-content">
+        <div class="modal-sheet-handle"></div>
+        <div class="modal-icon">💬</div>
+        <h3 class="modal-titulo">Nova proposta do motorista</h3>
+        <p class="modal-desc">O motorista propôs um novo valor para a tua viagem:</p>
+        <div class="modal-valor">
+            <span id="modal-valor-txt">200 MT</span>
+        </div>
+        <div class="modal-botoes">
+            <button class="btn-secundario" onclick="rejeitarContraproposta()">Rejeitar</button>
+            <button class="btn-primario" onclick="aceitarContraproposta()">Aceitar</button>
+        </div>
+    </div>
+</div>
+
+
+
+<!-- ============================================================
+     MENU LATERAL (DRAWER)
+     ============================================================ -->
+<div id="menu-overlay" class="menu-overlay" onclick="toggleMenu()"></div>
+
+<aside id="menu-lateral" class="menu-lateral">
+    <div class="menu-header">
+        <div class="menu-avatar">
+            <span id="menu-avatar-letra">M</span>
+        </div>
+        <div class="menu-info">
+            <div class="menu-nome" id="menu-nome">—</div>
+            <div class="menu-tel" id="menu-telefone">—</div>
+        </div>
+    </div>
+
+    <nav class="menu-nav">
+        <button class="menu-item" onclick="abrirPerfil()">
+            <span class="menu-item-icone">👤</span>
+            <span class="menu-item-texto">O meu perfil</span>
+            <span class="menu-item-seta">→</span>
+        </button>
+
+        <button class="menu-item" onclick="abrirHistorico()">
+            <span class="menu-item-icone">📋</span>
+            <span class="menu-item-texto">Histórico de viagens</span>
+            <span class="menu-item-seta">→</span>
+        </button>
+
+        <button class="menu-item" onclick="abrirAjuda()">
+            <span class="menu-item-icone">💬</span>
+            <span class="menu-item-texto">Ajuda e suporte</span>
+            <span class="menu-item-seta">→</span>
+        </button>
+
+        <button class="menu-item" onclick="abrirSobre()">
+            <span class="menu-item-icone">ℹ️</span>
+            <span class="menu-item-texto">Sobre o Txapita</span>
+            <span class="menu-item-seta">→</span>
+        </button>
+    </nav>
+
+    <button class="menu-sair" onclick="confirmarSair()">
+        <span>⏻</span>
+        <span>Terminar sessão</span>
+    </button>
+</aside>
+
+<!-- ============================================================
+     PÁGINA PERFIL
+     ============================================================ -->
+<div id="ecra-perfil" class="ecra-perfil">
+    <div class="perfil-header">
+        <button class="perfil-voltar" onclick="fecharPerfil()">←</button>
+        <h2>O meu perfil</h2>
+    </div>
+
+    <div class="perfil-conteudo">
+        <!-- Avatar + nome -->
+        <div class="perfil-card-principal">
+            <div class="perfil-avatar-grande">
+                <span id="perfil-avatar-letra">M</span>
+            </div>
+            <div class="perfil-nome" id="perfil-nome">—</div>
+            <div class="perfil-telefone" id="perfil-telefone">—</div>
+            <div class="perfil-badge" id="perfil-badge">
+                <span>✓</span> Conta verificada
+            </div>
+        </div>
+
+        <!-- Estatísticas -->
+        <div class="perfil-stats">
+            <div class="perfil-stat">
+                <div class="perfil-stat-valor" id="perfil-total-viagens">0</div>
+                <div class="perfil-stat-label">Viagens</div>
+            </div>
+            <div class="perfil-stat">
+                <div class="perfil-stat-valor" id="perfil-avaliacao">5.0</div>
+                <div class="perfil-stat-label">Avaliação</div>
+            </div>
+        </div>
+
+        <!-- Dados pessoais -->
+        <div class="perfil-seccao">
+            <h3 class="perfil-seccao-titulo">Dados pessoais</h3>
+
+            <div class="perfil-item">
+                <span class="perfil-item-icone">📱</span>
+                <div class="perfil-item-info">
+                    <span class="perfil-item-label">Telefone</span>
+                    <span class="perfil-item-valor" id="perfil-item-telefone">—</span>
+                </div>
+            </div>
+
+            <div class="perfil-item" id="perfil-item-bi-container" hidden>
+                <span class="perfil-item-icone">🆔</span>
+                <div class="perfil-item-info">
+                    <span class="perfil-item-label">BI</span>
+                    <span class="perfil-item-valor" id="perfil-item-bi">Não registado</span>
+                </div>
+            </div>
+
+            <div class="perfil-item" id="perfil-item-carteira-container" hidden>
+                <span class="perfil-item-icone">💳</span>
+                <div class="perfil-item-info">
+                    <span class="perfil-item-label">Carteira móvel</span>
+                    <span class="perfil-item-valor" id="perfil-item-carteira">Não registada</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ações -->
+        <div class="perfil-seccao">
+            <button class="perfil-acao" onclick="abrirHistorico()">
+                <span>📋</span> Ver histórico de viagens
+            </button>
+            <button class="perfil-acao" onclick="abrirAjuda()">
+                <span>💬</span> Ajuda e suporte
+            </button>
+        </div>
+
+        <!-- Terminar sessão -->
+        <button class="perfil-sair" onclick="confirmarSair()">
+            ⏻ Terminar sessão
+        </button>
+
+        <div class="perfil-versao">Txapita Ride · v0.0.1</div>
+    </div>
+</div>
+
+<!-- MODAL CONFIRMAÇÃO -->
+<div id="modal-confirmar" class="modal-confirmar">
+    <div class="modal-confirmar-card">
+        <div class="modal-confirmar-icone" id="confirmar-icone">⚠️</div>
+        <h3 class="modal-confirmar-titulo" id="confirmar-titulo">Cancelar?</h3>
+        <p class="modal-confirmar-desc" id="confirmar-desc">Esta ação não pode ser desfeita.</p>
+        <div class="modal-confirmar-acoes">
+            <button class="btn-modal-sec" onclick="fecharConfirmacao()">Voltar</button>
+            <button class="btn-modal-perigo" id="btn-confirmar-perigo" onclick="confirmarAcaoPerigosa()">
+                Sim, cancelar
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast" class="toast"></div>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="vendor/markercluster/leaflet.markercluster.js"></script>
+<script src="vendor/websocket/sockjs.min.js"></script>
+<script src="vendor/websocket/stomp.min.js"></script>
+<script src="config.js"></script>
+<script src="passageiro.js"></script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teste de Mapa</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body { margin: 0; font-family: sans-serif; }
+        #mapa { height: 100vh; }
+        .toggle { position: absolute; top: 10px; left: 10px; z-index: 1000; background: white; padding: 10px 16px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.3); cursor: pointer; font-weight: 700; border: 0; font-family: inherit; }
+    </style>
+</head>
+<body>
+    <button class="toggle" onclick="trocar()">🔄 Trocar de mapa</button>
+    <div id="mapa"></div>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const map = L.map('mapa').setView([-23.8629, 35.3467], 15);
+        let atual = 'satelite';
+        let camadaAtual = null;
+
+        function carregar(tipo) {
+            if (camadaAtual) map.removeLayer(camadaAtual);
+            if (tipo === 'satelite') {
+                camadaAtual = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                    attribution: '© Esri, Maxar, Earthstar Geographics',
+                    maxZoom: 19
+                }).addTo(map);
+            } else if (tipo === 'satelite_ruas') {
+                camadaAtual = L.layerGroup([
+                    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                        maxZoom: 19
+                    }),
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        maxZoom: 19, opacity: 0.35
+                    })
+                ]).addTo(map);
+            } else {
+                camadaAtual = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 19
+                }).addTo(map);
+            }
+        }
+
+        function trocar() {
+            if (atual === 'satelite') atual = 'satelite_ruas';
+            else if (atual === 'satelite_ruas') atual = 'osm';
+            else atual = 'satelite';
+            carregar(atual);
+        }
+
+        carregar(atual);
+
+        // Marcadores de referência
+        L.marker([-23.8620, 35.3450]).addTo(map).bindPopup('Mercado Central');
+        L.marker([-23.8600, 35.3550]).addTo(map).bindPopup('Universidade Save');
+        L.marker([-23.8650, 35.3420]).addTo(map).bindPopup('Hospital');
+    </script>
+</body>
+</html>

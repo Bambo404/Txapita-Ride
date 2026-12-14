@@ -1,0 +1,20 @@
+# ============================================================
+# Perfil DEV - Base de dados local via Docker Compose
+# ============================================================
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5433/txapita_ride
+    username: txapita
+    password: txapita_dev_2026
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+
+  jpa:
+    show-sql: true     # Mostrar SQL no terminal durante desenvolvimento
+
+logging:
+  level:
+    org.springframework.security: TRACE
+    org.springframework.security.web.FilterChainProxy: DEBUG

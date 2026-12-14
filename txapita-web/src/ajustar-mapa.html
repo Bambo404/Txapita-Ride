@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ajustar Locais — Txapita Ride</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; overflow: hidden; }
+        #mapa { position: absolute; top: 0; left: 0; right: 380px; bottom: 0; }
+        #painel {
+            position: absolute; top: 0; right: 0; bottom: 0; width: 380px;
+            background: #0d1117; color: #c9d1d9; overflow-y: auto; padding: 14px;
+            font-size: 12px;
+        }
+        h1 { font-size: 15px; color: #58a6ff; margin-bottom: 6px; }
+        .hint { font-size: 10px; color: #8b949e; margin-bottom: 10px;
+                line-height: 1.4; padding: 6px; background: #161b22; border-radius: 6px; }
+        .filtros-cat { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+        .filtro-cat {
+            padding: 4px 8px; background: #161b22; border: 1px solid #30363d;
+            border-radius: 100px; cursor: pointer; font-size: 10px; color: #c9d1d9;
+            font-family: inherit;
+        }
+        .filtro-cat.ativo { background: #1f6feb; color: white; border-color: #1f6feb; }
+        button { width: 100%; padding: 8px; border: 0; border-radius: 6px;
+                 background: #238636; color: white; font-weight: 700;
+                 cursor: pointer; margin-bottom: 6px; font-family: inherit; font-size: 11px; }
+        button:hover { background: #2ea043; }
+        button.sec { background: #30363d; }
+        button.sec:hover { background: #484f58; }
+        #output { width: 100%; height: 200px; background: #0d1117; color: #7ee787;
+                  border: 1px solid #30363d; border-radius: 6px; padding: 8px;
+                  font-family: monospace; font-size: 9px; resize: vertical; margin-top: 6px; }
+        .local-item { padding: 6px 8px; margin-bottom: 3px; background: #161b22;
+                      border-radius: 5px; cursor: pointer; display: flex; justify-content: space-between;
+                      align-items: center; font-size: 11px; }
+        .local-item:hover { background: #21262d; }
+        .local-item.ativo { background: #1f6feb; color: white; }
+        .local-item .nome { flex: 1; }
+        .local-item .cat { font-size: 9px; opacity: 0.6; margin-left: 4px; }
+        .local-item.ativo .cat { opacity: 0.9; }
+        .coords-atuais { position: absolute; bottom: 8px; left: 8px; background: rgba(0,0,0,0.85);
+                         color: white; padding: 4px 10px; border-radius: 6px; font-size: 10px;
+                         font-family: monospace; z-index: 1000; }
+        .total-info { background: #1f6feb; color: white; padding: 2px 8px; border-radius: 100px;
+                      font-size: 10px; font-weight: 700; margin-left: 6px; }
+    </style>
+</head>
+<body>
+    <div id="mapa"></div>
+    <div class="coords-atuais" id="coords-atuais">lat: -23.8629 | lng: 35.3467</div>
+
+    <div id="painel">
+        <h1>📍 Ajustar Locais <span class="total-info" id="total-info">0</span></h1>
+
+        <div class="hint">
+            <b>Como usar:</b><br>
+            1. Clica num local da lista<br>
+            2. Arrasta o marcador para o sítio certo<br>
+            3. Repete para todos os que estão errados<br>
+            4. Clica <b>Exportar SQL</b> e envia-me
+        </div>
+
+        <div class="filtros-cat">
+            <button class="filtro-cat ativo" data-cat="TODOS" onclick="filtrarCat('TODOS')">Todos</button>
+            <button class="filtro-cat" data-cat="FACULDADE" onclick="filtrarCat('FACULDADE')">🎓 Escolas</button>
+            <button class="filtro-cat" data-cat="MERCADO" onclick="filtrarCat('MERCADO')">🛒 Mercados</button>
+            <button class="filtro-cat" data-cat="SERVICO" onclick="filtrarCat('SERVICO')">🏛️ Serviços</button>
+            <button class="filtro-cat" data-cat="HOSPITAL" onclick="filtrarCat('HOSPITAL')">🏥 Saúde</button>
+            <button class="filtro-cat" data-cat="HOTEL" onclick="filtrarCat('HOTEL')">🏨 Hotéis</button>
+            <button class="filtro-cat" data-cat="BAIRRO" onclick="filtrarCat('BAIRRO')">🏘️ Bairros</button>
+            <button class="filtro-cat" data-cat="PRAIA" onclick="filtrarCat('PRAIA')">🏖️ Praias</button>
+            <button class="filtro-cat" data-cat="OUTRO" onclick="filtrarCat('OUTRO')">📍 Outros</button>
+        </div>
+
+        <button onclick="exportarSQL()">📋 Exportar SQL</button>
+        <button class="sec" onclick="location.reload()">↺ Resetar</button>
+
+        <div id="lista-locais"></div>
+
+        <h2 style="font-size: 11px; color: #8b949e; margin: 12px 0 6px;">SQL gerado</h2>
+        <textarea id="output" placeholder="Clica em Exportar SQL..."></textarea>
+    </div>
+
+    <script src="vendor/leaflet/leaflet.js"></script>
+    <script src="config.js"></script>
+    <script>
+        const API = (window.TXAPITA_API_URL || '').replace(/\/+$/, '');
+        const MAXIXE_CENTER = [-23.8629, 35.3467];
+        const ICONE_CAT = {
+            FACULDADE: '🎓', MERCADO: '🛒', HOSPITAL: '🏥',
+            BAIRRO: '🏘️', PRAIA: '🏖️', SERVICO: '🏛️',
+            HOTEL: '🏨', OUTRO: '📍'
+        };
+
+        const map = L.map('mapa').setView(MAXIXE_CENTER, 15);
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            maxZoom: 19
+        }).addTo(map);
+        L.control.scale().addTo(map);
+
+        let locais = [];
+        let marcadores = {};
+        let ativoId = null;
+        let filtroAtual = 'TODOS';
+
+        function carregar() {
+            fetch(`${API}/api/locais`)
+                .then(r => r.json())
+                .then(lista => {
+                    locais = lista;
+                    document.getElementById('total-info').textContent = lista.length;
+                    renderLista();
+                    renderMarcadores();
+                });
+        }
+
+        function filtrarCat(cat) {
+            filtroAtual = cat;
+            document.querySelectorAll('.filtro-cat').forEach(b => {
+                b.classList.toggle('ativo', b.dataset.cat === cat);
+            });
+            renderLista();
+            renderMarcadores();
+        }
+
+        function locaisFiltrados() {
+            if (filtroAtual === 'TODOS') return locais;
+            return locais.filter(l => l.categoria === filtroAtual);
+        }
+
+        function renderLista() {
+            const lista = document.getElementById('lista-locais');
+            lista.innerHTML = locaisFiltrados().map(l => `
+                <div class="local-item ${ativoId === l.id ? 'ativo' : ''}" onclick="selecionar(${l.id})">
+                    <span class="nome">${ICONE_CAT[l.categoria] || '📍'} ${l.nome}</span>
+                    <span class="cat">${l.categoria}</span>
+                </div>
+            `).join('');
+        }
+
+        function renderMarcadores() {
+            Object.values(marcadores).forEach(m => map.removeLayer(m));
+            marcadores = {};
+
+            locaisFiltrados().forEach(l => {
+                const cat = ICONE_CAT[l.categoria] || '📍';
+                const icone = L.divIcon({
+                    className: '',
+                    html: `<div style="background:${ativoId === l.id ? '#E53E3E' : 'white'};color:#1A202C;padding:2px 6px;border-radius:100px;font-size:9px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.4);border:2px solid ${ativoId === l.id ? '#E53E3E' : 'white'}">${cat} ${l.nome}</div>`,
+                    iconSize: [140, 20],
+                    iconAnchor: [70, 10]
+                });
+                const m = L.marker([l.latitude, l.longitude], {
+                    icon: icone,
+                    draggable: true
+                }).addTo(map);
+                m.on('dragend', (e) => {
+                    const ll = e.target.getLatLng();
+                    l.latitude = ll.lat;
+                    l.longitude = ll.lng;
+                    atualizarCoords(ll.lat, ll.lng);
+                });
+                m.on('click', () => selecionar(l.id));
+                marcadores[l.id] = m;
+            });
+        }
+
+        function selecionar(id) {
+            ativoId = id;
+            const l = locais.find(x => x.id === id);
+            if (l) {
+                map.setView([l.latitude, l.longitude], 17);
+                atualizarCoords(l.latitude, l.longitude);
+            }
+            renderLista();
+            renderMarcadores();
+        }
+
+        function atualizarCoords(lat, lng) {
+            document.getElementById('coords-atuais').textContent =
+                `lat: ${lat.toFixed(5)} | lng: ${lng.toFixed(5)}`;
+        }
+
+        map.on('mousemove', (e) => atualizarCoords(e.latlng.lat, e.latlng.lng));
+
+        function exportarSQL() {
+            let sql = '-- ============================================================\n';
+            sql += '-- Coordenadas ajustadas dos locais\n';
+            sql += '-- ============================================================\n\n';
+
+            locais.forEach(l => {
+                sql += `UPDATE locais_referencia SET latitude = ${l.latitude.toFixed(6)}, longitude = ${l.longitude.toFixed(6)} WHERE nome = '${l.nome.replace(/'/g, "''")}';\n`;
+            });
+
+            document.getElementById('output').value = sql;
+            document.getElementById('output').select();
+        }
+
+        carregar();
+    </script>
+</body>
+</html>
