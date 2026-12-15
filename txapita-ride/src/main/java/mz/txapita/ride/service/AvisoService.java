@@ -3,6 +3,9 @@ package mz.txapita.ride.service;
 import mz.txapita.ride.dto.AvisoResponse;
 import mz.txapita.ride.dto.EnviarAvisoRequest;
 import mz.txapita.ride.entity.AvisoMotorista;
+import mz.txapita.ride.entity.DestinoAviso;
+import mz.txapita.ride.entity.Motorista;
+import mz.txapita.ride.entity.StatusMotorista;
 import mz.txapita.ride.entity.EstadoAviso;
 import mz.txapita.ride.entity.TipoAviso;
 import mz.txapita.ride.repository.AvisoMotoristaRepository;
@@ -13,6 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * Avisos do admin para motoristas e respostas dos motoristas.
@@ -37,24 +42,66 @@ public class AvisoService {
         if (!motoristaRepository.existsById(motoristaId)) {
             throw new IllegalArgumentException("Motorista não encontrado.");
         }
+        validar(req);
+        AvisoResponse resposta = AvisoResponse.from(avisoRepository.save(novoAviso(adminId, motoristaId, null, req)));
+        notificacaoService.notificarAvisoMotorista(motoristaId, resposta);
+        return resposta;
+    }
+
+    /**
+     * Cria um aviso igual para cada motorista do destino; todos partilham o mesmo loteId.
+     */
+    @Transactional
+    public Map<String, Object> enviarMassa(Long adminId, DestinoAviso destino, EnviarAvisoRequest req) {
+        validar(req);
+        List<Motorista> motoristas = switch (destino) {
+            case APROVADOS -> motoristaRepository.findByStatus(StatusMotorista.APROVADO);
+            case PENDENTES -> motoristaRepository.findByStatus(StatusMotorista.PENDENTE);
+            case TODOS -> motoristaRepository.findAll().stream()
+                    .filter(m -> m.getStatus() != StatusMotorista.BANIDO
+                            && m.getStatus() != StatusMotorista.REJEITADO)
+                    .toList();
+        };
+        if (motoristas.isEmpty()) {
+            throw new IllegalArgumentException("Não há motoristas neste grupo.");
+        }
+        String loteId = UUID.randomUUID().toString();
+        List<AvisoMotorista> avisos = avisoRepository.saveAll(motoristas.stream()
+                .map(m -> novoAviso(adminId, m.getId(), loteId, req))
+                .toList());
+        avisos.forEach(a -> notificacaoService.notificarAvisoMotorista(a.getMotoristaId(), AvisoResponse.from(a)));
+        return Map.of("loteId", loteId, "total", avisos.size());
+    }
+
+    public List<AvisoMotoristaRepository.LoteAvisoResumo> resumirLotes() {
+        return avisoRepository.resumirLotes();
+    }
+
+    public List<AvisoResponse> listarLote(String loteId) {
+        return avisoRepository.findByLoteIdOrderByIdAsc(loteId)
+                .stream().map(AvisoResponse::from).toList();
+    }
+
+    private void validar(EnviarAvisoRequest req) {
         if (req.tipo() == TipoAviso.INSPECAO && req.dataAgendada() == null) {
             throw new IllegalArgumentException("Indica a data e hora da inspeção.");
         }
         if (req.dataAgendada() != null && req.dataAgendada().isBefore(LocalDateTime.now())) {
             throw new IllegalArgumentException("A data agendada já passou.");
         }
-        AvisoMotorista aviso = avisoRepository.save(AvisoMotorista.builder()
+    }
+
+    private AvisoMotorista novoAviso(Long adminId, Long motoristaId, String loteId, EnviarAvisoRequest req) {
+        return AvisoMotorista.builder()
                 .motoristaId(motoristaId)
                 .adminId(adminId)
+                .loteId(loteId)
                 .tipo(req.tipo())
                 .titulo(req.titulo().trim())
                 .mensagem(req.mensagem().trim())
                 .dataAgendada(req.dataAgendada())
                 .local(req.local() != null && !req.local().isBlank() ? req.local().trim() : null)
-                .build());
-        AvisoResponse resposta = AvisoResponse.from(aviso);
-        notificacaoService.notificarAvisoMotorista(motoristaId, resposta);
-        return resposta;
+                .build();
     }
 
     public List<AvisoResponse> listar(Long motoristaId) {

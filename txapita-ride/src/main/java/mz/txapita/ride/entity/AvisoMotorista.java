@@ -27,6 +27,9 @@ public class AvisoMotorista {
     @Column(name = "admin_id")
     private Long adminId;
 
+    @Column(name = "lote_id", length = 36)
+    private String loteId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     @Builder.Default

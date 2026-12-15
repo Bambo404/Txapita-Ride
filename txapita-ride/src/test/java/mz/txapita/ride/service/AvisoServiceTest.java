@@ -3,6 +3,9 @@ package mz.txapita.ride.service;
 import mz.txapita.ride.dto.AvisoResponse;
 import mz.txapita.ride.dto.EnviarAvisoRequest;
 import mz.txapita.ride.entity.AvisoMotorista;
+import mz.txapita.ride.entity.DestinoAviso;
+import mz.txapita.ride.entity.Motorista;
+import mz.txapita.ride.entity.StatusMotorista;
 import mz.txapita.ride.entity.EstadoAviso;
 import mz.txapita.ride.entity.TipoAviso;
 import mz.txapita.ride.repository.AvisoMotoristaRepository;
@@ -12,10 +15,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -99,5 +105,42 @@ class AvisoServiceTest {
 
         assertEquals("CONFIRMADO", avisoService.marcarLido(8L, 5L).estado());
         verify(avisoRepository, never()).save(any());
+    }
+
+    private Motorista motorista(long id, StatusMotorista status) {
+        Motorista m = new Motorista();
+        m.setId(id);
+        m.setStatus(status);
+        return m;
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void avisoEmMassaCriaUmAvisoPorMotoristaComOMesmoLote() {
+        when(avisoRepository.saveAll(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(motoristaRepository.findAll()).thenReturn(List.of(
+                motorista(1L, StatusMotorista.APROVADO),
+                motorista(2L, StatusMotorista.PENDENTE),
+                motorista(3L, StatusMotorista.BANIDO),
+                motorista(4L, StatusMotorista.REJEITADO)));
+
+        Map<String, Object> r = avisoService.enviarMassa(1L, DestinoAviso.TODOS,
+                new EnviarAvisoRequest(TipoAviso.INFORMACAO, "Feriado", "Sede fechada.", null, null));
+
+        assertEquals(2, r.get("total"));
+        verify(notificacaoService).notificarAvisoMotorista(eq(1L), any());
+        verify(notificacaoService).notificarAvisoMotorista(eq(2L), any());
+        verify(notificacaoService, never()).notificarAvisoMotorista(eq(3L), any());
+        verify(avisoRepository).saveAll(argThat(lista -> {
+            List<AvisoMotorista> avisos = (List<AvisoMotorista>) lista;
+            return avisos.stream().allMatch(a -> r.get("loteId").equals(a.getLoteId()));
+        }));
+    }
+
+    @Test
+    void avisoEmMassaSemMotoristasERejeitado() {
+        when(motoristaRepository.findByStatus(StatusMotorista.PENDENTE)).thenReturn(List.of());
+        assertThrows(IllegalArgumentException.class, () -> avisoService.enviarMassa(1L, DestinoAviso.PENDENTES,
+                new EnviarAvisoRequest(TipoAviso.INFORMACAO, "x", "x", null, null)));
     }
 }

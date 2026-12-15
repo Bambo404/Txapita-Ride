@@ -6,6 +6,7 @@ CREATE TABLE avisos_motorista (
     id              BIGSERIAL PRIMARY KEY,
     motorista_id    BIGINT       NOT NULL REFERENCES motoristas(id) ON DELETE CASCADE,
     admin_id        BIGINT       REFERENCES admins(id) ON DELETE SET NULL,
+    lote_id         VARCHAR(36), -- igual em todos os avisos de um envio em massa
     tipo            VARCHAR(20)  NOT NULL DEFAULT 'INFORMACAO',
                     -- INFORMACAO | INSPECAO | DOCUMENTOS | PAGAMENTO | ADVERTENCIA
     titulo          VARCHAR(120) NOT NULL,
@@ -21,3 +22,4 @@ CREATE TABLE avisos_motorista (
 );
 
 CREATE INDEX idx_avisos_motorista ON avisos_motorista(motorista_id, criado_em DESC);
+CREATE INDEX idx_avisos_lote ON avisos_motorista(lote_id) WHERE lote_id IS NOT NULL;

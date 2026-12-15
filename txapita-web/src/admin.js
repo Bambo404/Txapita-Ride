@@ -110,6 +110,7 @@ function limparSessao() {
     estado.token = null;
     estado.nome = null;
     estado.email = null;
+    document.getElementById('login-senha').value = '';
     fecharModal();
     document.getElementById('ecra-app').classList.remove('ativo');
     document.getElementById('ecra-login').classList.add('ativo');
@@ -168,6 +169,12 @@ function recarregarTab() {
 // ============================================================
 // DASHBOARD
 // ============================================================
+function atualizarBadge(id, total) {
+    const badge = document.getElementById(id);
+    badge.textContent = total > 0 ? total : '';
+    badge.classList.toggle('ativo', total > 0);
+}
+
 async function carregarDashboard() {
     try {
         const resp = await apiFetch(`${API}/api/admin/dashboard/metricas`);
@@ -187,17 +194,8 @@ async function carregarDashboard() {
         document.getElementById('acao-pagamentos').textContent = data.pagamentosPendentes + ' pagamentos pendentes';
 
         // Atualiza badges
-        const badgeMot = document.getElementById('badge-motoristas');
-        if (data.motoristasPendentes > 0) {
-            badgeMot.textContent = data.motoristasPendentes;
-            badgeMot.classList.add('ativo');
-        }
-
-        const badgePag = document.getElementById('badge-pagamentos');
-        if (data.pagamentosPendentes > 0) {
-            badgePag.textContent = data.pagamentosPendentes;
-            badgePag.classList.add('ativo');
-        }
+        atualizarBadge('badge-motoristas', data.motoristasPendentes);
+        atualizarBadge('badge-pagamentos', data.pagamentosPendentes);
     } catch (e) {
         console.warn('Erro a carregar dashboard', e);
     }
@@ -298,6 +296,7 @@ async function acaoAdmin(url, msgSucesso, tipoToast, msgErro, recarregar, corpo)
         }
         toast(msgSucesso, tipoToast);
         recarregar();
+        carregarDashboard();
     } catch (e) {
         if (estado.token) toast(msgErro, 'erro');
     }
@@ -430,9 +429,10 @@ function formatarData(valor) {
     return valor ? new Date(valor).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) : '';
 }
 
-async function abrirAvisos(id) {
-    abrirModal(`Avisos — ${nomeMotorista(id)}`, `
-        <form class="aviso-form" onsubmit="enviarAviso(event, ${id})">
+function formularioAviso(submit, destinoHtml = '') {
+    return `
+        <form class="aviso-form" onsubmit="${submit}">
+            ${destinoHtml}
             <div class="aviso-linha">
                 <label>Tipo
                     <select id="aviso-tipo" onchange="tipoAvisoMudou()">
@@ -448,7 +448,7 @@ async function abrirAvisos(id) {
             </label>
             <div class="aviso-linha" id="aviso-agenda">
                 <label>Data e hora
-                    <input type="datetime-local" id="aviso-data">
+                    <input type="datetime-local" id="aviso-data" required>
                 </label>
                 <label>Local
                     <input id="aviso-local" maxlength="255" placeholder="Ex.: Sede Txapita, Maxixe">
@@ -456,6 +456,23 @@ async function abrirAvisos(id) {
             </div>
             <button class="btn-acao btn-aprovar" type="submit" id="aviso-enviar">✉️ Enviar aviso</button>
         </form>
+    `;
+}
+
+function lerFormularioAviso() {
+    const data = document.getElementById('aviso-data').value;
+    return {
+        tipo: document.getElementById('aviso-tipo').value,
+        titulo: document.getElementById('aviso-titulo').value.trim(),
+        mensagem: document.getElementById('aviso-mensagem').value.trim(),
+        dataAgendada: data ? data + ':00' : null,
+        local: document.getElementById('aviso-local').value.trim() || null,
+    };
+}
+
+async function abrirAvisos(id) {
+    abrirModal(`Avisos — ${nomeMotorista(id)}`, `
+        ${formularioAviso(`enviarAviso(event, ${id})`)}
         <h3 class="aviso-historico-titulo">Histórico</h3>
         <div id="aviso-historico" class="lista"><div class="lista-vazia-texto">A carregar...</div></div>
     `);
@@ -511,32 +528,121 @@ async function carregarAvisos(id) {
 
 async function enviarAviso(evento, id) {
     evento.preventDefault();
+    await submeterAviso(`${API}/api/admin/motoristas/${id}/avisos`, lerFormularioAviso(),
+        () => {
+            toast('Aviso enviado ao motorista', 'sucesso');
+            carregarAvisos(id);
+        });
+}
+
+async function submeterAviso(url, corpo, aoEnviar) {
     const botao = document.getElementById('aviso-enviar');
-    const data = document.getElementById('aviso-data').value;
-    const corpo = {
-        tipo: document.getElementById('aviso-tipo').value,
-        titulo: document.getElementById('aviso-titulo').value.trim(),
-        mensagem: document.getElementById('aviso-mensagem').value.trim(),
-        dataAgendada: data ? data + ':00' : null,
-        local: document.getElementById('aviso-local').value.trim() || null,
-    };
     botao.disabled = true;
     try {
-        const resp = await apiFetch(`${API}/api/admin/motoristas/${id}/avisos`, {
-            method: 'POST',
-            body: JSON.stringify(corpo),
-        });
+        const resp = await apiFetch(url, { method: 'POST', body: JSON.stringify(corpo) });
         if (!resp.ok) {
             toast(await lerErro(resp, 'Erro a enviar aviso'), 'erro');
             return;
         }
-        toast('Aviso enviado ao motorista', 'sucesso');
         document.getElementById('aviso-mensagem').value = '';
-        carregarAvisos(id);
+        aoEnviar(await resp.json());
     } catch (e) {
         if (estado.token) toast('Erro a enviar aviso', 'erro');
     } finally {
         botao.disabled = false;
+    }
+}
+
+// ---------- Aviso para vários motoristas ----------
+const DESTINOS_AVISO = {
+    APROVADOS: 'Motoristas aprovados',
+    PENDENTES: 'Motoristas pendentes',
+    TODOS: 'Todos (excepto banidos e rejeitados)',
+};
+
+function abrirAvisoMassa() {
+    abrirModal('📢 Aviso para vários motoristas', `
+        ${formularioAviso('enviarAvisoMassa(event)', `
+            <label>Enviar para
+                <select id="aviso-destino">
+                    ${Object.entries(DESTINOS_AVISO).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}
+                </select>
+            </label>`)}
+        <h3 class="aviso-historico-titulo">Envios recentes</h3>
+        <div id="aviso-lotes" class="lista"><div class="lista-vazia-texto">A carregar...</div></div>
+    `);
+    carregarLotes();
+}
+
+async function enviarAvisoMassa(evento) {
+    evento.preventDefault();
+    const destino = document.getElementById('aviso-destino');
+    if (!confirm(`Enviar este aviso a: ${destino.options[destino.selectedIndex].text}?`)) return;
+    await submeterAviso(`${API}/api/admin/avisos/massa`,
+        { destino: destino.value, aviso: lerFormularioAviso() },
+        r => {
+            toast(`Aviso enviado a ${r.total} motorista(s)`, 'sucesso');
+            carregarLotes();
+        });
+}
+
+async function carregarLotes() {
+    const container = document.getElementById('aviso-lotes');
+    try {
+        const resp = await apiFetch(`${API}/api/admin/avisos/lotes`);
+        if (!resp.ok) throw new Error(await lerErro(resp, 'Erro a carregar envios'));
+        const lotes = await resp.json();
+        if (!lotes.length) {
+            container.innerHTML = '<div class="lista-vazia-texto">Ainda não há envios em massa.</div>';
+            return;
+        }
+        container.innerHTML = lotes.map(l => `
+            <div class="aviso-card">
+                <div class="aviso-topo">
+                    <b>${escapeHtml(l.titulo)}</b>
+                    <button class="btn-acao btn-secundario" data-lote="${escapeHtml(l.loteId)}"
+                            onclick="verLote(this.dataset.lote)">Ver respostas</button>
+                </div>
+                <div class="aviso-meta">
+                    ${escapeHtml(TIPOS_AVISO[l.tipo] || l.tipo)} · enviado ${escapeHtml(formatarData(l.criadoEm))}
+                </div>
+                <div class="lote-contagens">
+                    <span>${Number(l.total)} enviados</span>
+                    <span>${Number(l.naoLidos)} por ler</span>
+                    <span class="tag-aprovado">${Number(l.confirmados)} confirmaram</span>
+                    <span class="tag-rejeitado">${Number(l.respondidos)} responderam</span>
+                </div>
+                <div class="lote-detalhe" id="lote-${escapeHtml(l.loteId)}"></div>
+            </div>
+        `).join('');
+    } catch (e) {
+        if (estado.token) container.innerHTML = `<p class="erro">${escapeHtml(e.message)}</p>`;
+    }
+}
+
+async function verLote(loteId) {
+    const container = document.getElementById(`lote-${loteId}`);
+    if (container.innerHTML) {
+        container.innerHTML = '';
+        return;
+    }
+    container.innerHTML = '<div class="lista-vazia-texto">A carregar...</div>';
+    try {
+        const resp = await apiFetch(`${API}/api/admin/avisos/lotes/${encodeURIComponent(loteId)}`);
+        if (!resp.ok) throw new Error(await lerErro(resp, 'Erro a carregar respostas'));
+        const itens = await resp.json();
+        container.innerHTML = itens.map(({ aviso, nomeMotorista }) => {
+            const [estadoTxt, estadoCls] = ESTADOS_AVISO[aviso.estado] || [aviso.estado, ''];
+            return `
+                <div class="lote-linha">
+                    <span>${escapeHtml(nomeMotorista)}</span>
+                    <span class="item-tag ${estadoCls}">${escapeHtml(estadoTxt)}</span>
+                    ${aviso.resposta ? `<div class="aviso-resposta">💬 ${escapeHtml(aviso.resposta)}</div>` : ''}
+                </div>
+            `;
+        }).join('');
+    } catch (e) {
+        if (estado.token) container.innerHTML = `<p class="erro">${escapeHtml(e.message)}</p>`;
     }
 }
 
@@ -682,4 +788,7 @@ window.verDocumentos = verDocumentos;
 window.abrirAvisos = abrirAvisos;
 window.tipoAvisoMudou = tipoAvisoMudou;
 window.enviarAviso = enviarAviso;
+window.abrirAvisoMassa = abrirAvisoMassa;
+window.enviarAvisoMassa = enviarAvisoMassa;
+window.verLote = verLote;
 window.fecharModal = fecharModal;

@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 public record AvisoResponse(
         Long id,
         Long motoristaId,
+        String loteId,
         String tipo,
         String titulo,
         String mensagem,
@@ -22,6 +23,7 @@ public record AvisoResponse(
         return new AvisoResponse(
                 a.getId(),
                 a.getMotoristaId(),
+                a.getLoteId(),
                 a.getTipo().name(),
                 a.getTitulo(),
                 a.getMensagem(),
