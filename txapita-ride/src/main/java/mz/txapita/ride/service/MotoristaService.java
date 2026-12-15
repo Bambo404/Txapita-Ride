@@ -79,10 +79,28 @@ public class MotoristaService {
      */
     @Transactional
     public Motorista ficarOnline(Long motoristaId, double latitude, double longitude) {
+        Motorista m = validarPodeReceberCorridas(motoristaId);
+
+        // Se a suspensão já expirou, limpa
+        if (m.getSuspensoAte() != null) {
+            m.setSuspensoAte(null);
+            m.setMotivoSuspensao(null);
+        }
+
+        m.setOnline(true);
+        m.setLocalizacao(criarPonto(latitude, longitude));
+        m.setUltimaAtualizacaoGps(LocalDateTime.now());
+        return motoristaRepository.save(m);
+    }
+
+    /**
+     * Garante que o motorista está APROVADO, sem suspensão ativa e com plano ativo.
+     */
+    public Motorista validarPodeReceberCorridas(Long motoristaId) {
         Motorista m = motoristaRepository.findById(motoristaId)
                 .orElseThrow(() -> new IllegalArgumentException("Motorista não encontrado."));
         if (m.getStatus() != StatusMotorista.APROVADO) {
-            throw new IllegalStateException("Apenas motoristas APROVADOS podem ficar online.");
+            throw new IllegalStateException("Apenas motoristas APROVADOS podem receber corridas.");
         }
 
         // Verifica suspensão ativa
@@ -96,17 +114,7 @@ public class MotoristaService {
         if (!Boolean.TRUE.equals(estadoPlano.temPlanoAtivo())) {
             throw new IllegalStateException("Sem plano ativo. Escolhe um plano para começar a receber pedidos.");
         }
-
-        // Se a suspensão já expirou, limpa
-        if (m.getSuspensoAte() != null) {
-            m.setSuspensoAte(null);
-            m.setMotivoSuspensao(null);
-        }
-
-        m.setOnline(true);
-        m.setLocalizacao(criarPonto(latitude, longitude));
-        m.setUltimaAtualizacaoGps(LocalDateTime.now());
-        return motoristaRepository.save(m);
+        return m;
     }
 
     @Transactional

@@ -1,6 +1,8 @@
 package mz.txapita.ride.service;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.PathResource;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -15,7 +17,7 @@ import java.util.UUID;
 
 /**
  * Serviço responsável por gravar ficheiros enviados (documentos, fotos).
- * Os ficheiros são guardados em disco e servidos como estáticos em /uploads/**.
+ * Os ficheiros são guardados em disco e servidos em /uploads/** só a utilizadores autorizados.
  */
 @Service
 public class UploadService {
@@ -67,5 +69,18 @@ public class UploadService {
         } catch (IOException e) {
             throw new RuntimeException("Erro a guardar ficheiro: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * Devolve um ficheiro guardado, ou null se não existir.
+     * Rejeita nomes que tentem sair da pasta de uploads.
+     */
+    public Resource carregar(String subpasta, String nome) {
+        Path base = Paths.get(pastaUploads).toAbsolutePath().normalize();
+        Path ficheiro = base.resolve(subpasta).resolve(nome).normalize();
+        if (!ficheiro.startsWith(base.resolve(subpasta).normalize()) || !Files.isRegularFile(ficheiro)) {
+            return null;
+        }
+        return new PathResource(ficheiro);
     }
 }

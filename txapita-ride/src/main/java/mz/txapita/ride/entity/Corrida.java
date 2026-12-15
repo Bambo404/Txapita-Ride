@@ -144,4 +144,8 @@ public class Corrida {
 
     @Column(name = "emergencia_observacao", length = 500)
     private String emergenciaObservacao;
+
+    @Column(name = "token_partilha", nullable = false, unique = true, updatable = false, length = 36)
+    @Builder.Default
+    private String tokenPartilha = java.util.UUID.randomUUID().toString();
 }

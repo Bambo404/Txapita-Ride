@@ -54,9 +54,19 @@ public record CorridaResponse(
         String audioEmergenciaUrl,
         Boolean emergenciaResolvida,
         LocalDateTime emergenciaResolvidaEm,
-        String emergenciaObservacao
+        String emergenciaObservacao,
+        // Só para o passageiro dono da corrida
+        String tokenPartilha
 ) {
+    /**
+     * Resposta sem dados privados (PIN e token de partilha).
+     * Usar em broadcasts WebSocket e para quem não é o passageiro.
+     */
     public static CorridaResponse from(Corrida c) {
+        return from(c, false);
+    }
+
+    public static CorridaResponse from(Corrida c, boolean incluirDadosPrivados) {
         return new CorridaResponse(
                 c.getId(),
                 c.getPassageiroId(),
@@ -74,7 +84,7 @@ public record CorridaResponse(
                 c.getBagagem(),
                 c.getTipoVeiculo(),
                 c.getStatus(),
-                c.getPinValidacao(),
+                incluirDadosPrivados ? c.getPinValidacao() : null,
                 c.getCriadoEm(),
                 c.getAceitoEm(),
                 c.getInicioEm(),
@@ -101,7 +111,8 @@ public record CorridaResponse(
                 c.getAudioEmergenciaUrl(),
                 c.getEmergenciaResolvida(),
                 c.getEmergenciaResolvidaEm(),
-                c.getEmergenciaObservacao()
+                c.getEmergenciaObservacao(),
+                incluirDadosPrivados ? c.getTokenPartilha() : null
         );
     }
 }

@@ -4,6 +4,7 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -23,6 +24,14 @@ public class JwtService {
 
     @Value("${app.jwt.refresh-token-expiration-ms}")
     private long refreshExpirationMs;
+
+    @PostConstruct
+    void validarSegredo() {
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException("APP_JWT_SECRET não está definido.");
+        }
+        getSigningKey();
+    }
 
     private SecretKey getSigningKey() {
         byte[] keyBytes = Decoders.BASE64.decode(secret);
@@ -49,6 +58,28 @@ public class JwtService {
                 .compact();
     }
 
+    /**
+     * Valida um access token e devolve os claims. Rejeita refresh tokens.
+     */
+    public Claims validarAccessToken(String token) {
+        Claims claims = extrairClaims(token);
+        if (Boolean.TRUE.equals(claims.get("refresh", Boolean.class))) {
+            throw new IllegalArgumentException("Refresh token não pode ser usado como access token.");
+        }
+        return claims;
+    }
+
+    /**
+     * Valida um refresh token e devolve os claims.
+     */
+    public Claims validarRefreshToken(String token) {
+        Claims claims = extrairClaims(token);
+        if (!Boolean.TRUE.equals(claims.get("refresh", Boolean.class))) {
+            throw new IllegalArgumentException("Token não é um refresh token.");
+        }
+        return claims;
+    }
+
     public String extrairTelefone(String token) {
         return extrairClaim(token, Claims::getSubject);
     }
@@ -62,12 +93,15 @@ public class JwtService {
     }
 
     public <T> T extrairClaim(String token, Function<Claims, T> resolver) {
-        Claims claims = Jwts.parser()
+        return resolver.apply(extrairClaims(token));
+    }
+
+    private Claims extrairClaims(String token) {
+        return Jwts.parser()
                 .verifyWith(getSigningKey())
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
-        return resolver.apply(claims);
     }
 
     public boolean tokenValido(String token, String telefone) {

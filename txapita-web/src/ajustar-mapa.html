@@ -131,12 +131,18 @@
             return locais.filter(l => l.categoria === filtroAtual);
         }
 
+        function escapeHtml(valor) {
+            return String(valor == null ? '' : valor).replace(/[&<>"']/g, c => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[c]));
+        }
+
         function renderLista() {
             const lista = document.getElementById('lista-locais');
             lista.innerHTML = locaisFiltrados().map(l => `
                 <div class="local-item ${ativoId === l.id ? 'ativo' : ''}" onclick="selecionar(${l.id})">
-                    <span class="nome">${ICONE_CAT[l.categoria] || '📍'} ${l.nome}</span>
-                    <span class="cat">${l.categoria}</span>
+                    <span class="nome">${ICONE_CAT[l.categoria] || '📍'} ${escapeHtml(l.nome)}</span>
+                    <span class="cat">${escapeHtml(l.categoria)}</span>
                 </div>
             `).join('');
         }

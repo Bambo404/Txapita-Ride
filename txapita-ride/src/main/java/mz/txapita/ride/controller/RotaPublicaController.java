@@ -13,6 +13,7 @@ import java.util.Map;
 /**
  * Endpoint público para partilha de rota.
  * Sem autenticação — usado para que família/amigos possam acompanhar.
+ * O link usa um token aleatório da corrida, não o ID sequencial.
  */
 @RestController
 @RequestMapping("/api/public/rota")
@@ -27,9 +28,9 @@ public class RotaPublicaController {
         this.motoristaRepository = motoristaRepository;
     }
 
-    @GetMapping("/{corridaId}")
-    public ResponseEntity<?> obterRota(@PathVariable Long corridaId) {
-        Corrida corrida = corridaRepository.findById(corridaId).orElse(null);
+    @GetMapping("/{tokenPartilha}")
+    public ResponseEntity<?> obterRota(@PathVariable String tokenPartilha) {
+        Corrida corrida = corridaRepository.findByTokenPartilha(tokenPartilha).orElse(null);
         if (corrida == null) {
             return ResponseEntity.notFound().build();
         }

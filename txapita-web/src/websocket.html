@@ -19,6 +19,8 @@
     <h1>🚦 Txapita Ride - Teste WebSocket</h1>
 
     <div class="card">
+        <label><b>Token (JWT):</b></label>
+        <input type="text" id="token" placeholder="Bearer token" style="width: 260px; padding: 4px;">
         <label><b>Motorista ID:</b></label>
         <input type="number" id="motoristaId" value="4" style="width: 80px; padding: 4px;">
         <button onclick="subscreverMotorista()">Subscrever Motorista</button>
@@ -37,6 +39,12 @@
         const log = document.getElementById('log');
         let stompClient = null;
 
+        function escapeHtml(valor) {
+            return String(valor == null ? '' : valor).replace(/[&<>"']/g, c => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[c]));
+        }
+
         function addLog(html) {
             const t = new Date().toLocaleTimeString();
             log.innerHTML = `<div class="msg"><span class="timestamp">[${t}]</span> ${html}</div>` + log.innerHTML;
@@ -47,10 +55,11 @@
             const socket = new SockJS(`${API}/ws`);
             stompClient = Stomp.over(socket);
             stompClient.debug = null;
-            stompClient.connect({}, () => {
+            const token = document.getElementById('token').value.trim();
+            stompClient.connect({ Authorization: 'Bearer ' + token }, () => {
                 addLog('✅ <b>Conectado ao WebSocket</b>');
             }, (err) => {
-                addLog('❌ Erro: ' + err);
+                addLog('❌ Erro: ' + escapeHtml(err));
             });
         }
 
@@ -58,7 +67,7 @@
             const id = document.getElementById('motoristaId').value;
             stompClient.subscribe('/topic/motorista/' + id, (msg) => {
                 const data = JSON.parse(msg.body);
-                addLog(`📱 <span class="evento">${data.evento}</span> → motorista ${id}<br><pre>${JSON.stringify(data.corrida, null, 2)}</pre>`);
+                addLog(`📱 <span class="evento">${escapeHtml(data.evento)}</span> → motorista ${escapeHtml(id)}<br><pre>${escapeHtml(JSON.stringify(data.corrida, null, 2))}</pre>`);
             });
             addLog(`🎧 Subscrito em /topic/motorista/${id}`);
         }
@@ -67,7 +76,7 @@
             const id = document.getElementById('corridaId').value;
             stompClient.subscribe('/topic/corrida/' + id, (msg) => {
                 const data = JSON.parse(msg.body);
-                addLog(`🚗 <span class="evento">${data.evento}</span> → corrida ${id}<br><pre>${JSON.stringify(data.corrida, null, 2)}</pre>`);
+                addLog(`🚗 <span class="evento">${escapeHtml(data.evento)}</span> → corrida ${escapeHtml(id)}<br><pre>${escapeHtml(JSON.stringify(data.corrida, null, 2))}</pre>`);
             });
             addLog(`🎧 Subscrito em /topic/corrida/${id}`);
         }
@@ -75,7 +84,7 @@
         function subscreverTodos() {
             stompClient.subscribe('/topic/motoristas', (msg) => {
                 const data = JSON.parse(msg.body);
-                addLog(`📢 <span class="evento">${data.evento}</span><br><pre>${JSON.stringify(data.dados, null, 2)}</pre>`);
+                addLog(`📢 <span class="evento">${escapeHtml(data.evento)}</span><br><pre>${escapeHtml(JSON.stringify(data.dados, null, 2))}</pre>`);
             });
             addLog('🎧 Subscrito em /topic/motoristas');
         }

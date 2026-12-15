@@ -115,6 +115,7 @@ public class CorridaService {
      */
     @Transactional
     public Corrida aceitar(Long corridaId, Long motoristaId) {
+        motoristaService.validarPodeReceberCorridas(motoristaId);
         LocalDateTime aceitoEm = LocalDateTime.now();
         String pin = gerarPin();
         int atualizadas = corridaRepository.aceitarPendente(
@@ -139,6 +140,7 @@ public class CorridaService {
      */
     @Transactional
     public Corrida contrapropor(Long corridaId, Long motoristaId, BigDecimal novoValor) {
+        motoristaService.validarPodeReceberCorridas(motoristaId);
         Corrida c = buscar(corridaId);
         if (c.getStatus() != StatusCorrida.PENDENTE) {
             throw new IllegalStateException("Corrida já não está pendente.");
@@ -504,7 +506,8 @@ public class CorridaService {
                 base.emergenciaAcionadaEm(), base.emergenciaAcionadaPor(),
                 base.emergenciaLat(), base.emergenciaLng(),
                 base.audioEmergenciaUrl(), base.emergenciaResolvida(),
-                base.emergenciaResolvidaEm(), base.emergenciaObservacao()
+                base.emergenciaResolvidaEm(), base.emergenciaObservacao(),
+                base.tokenPartilha()
             );
         } catch (Exception e) {
             return base;

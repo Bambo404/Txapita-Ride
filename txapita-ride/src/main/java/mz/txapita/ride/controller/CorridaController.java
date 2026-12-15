@@ -5,6 +5,7 @@ import mz.txapita.ride.dto.AceitarCorridaRequest;
 import mz.txapita.ride.dto.CorridaResponse;
 import mz.txapita.ride.dto.SolicitarCorridaRequest;
 import mz.txapita.ride.entity.Corrida;
+import mz.txapita.ride.service.CorridaAcesso;
 import mz.txapita.ride.service.CorridaService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -30,7 +31,7 @@ public class CorridaController {
         try {
             Long passageiroId = (Long) auth.getPrincipal();
             Corrida c = corridaService.solicitar(passageiroId, req);
-            return ResponseEntity.status(HttpStatus.CREATED).body(CorridaResponse.from(c));
+            return ResponseEntity.status(HttpStatus.CREATED).body(CorridaResponse.from(c, true));
         } catch (IllegalArgumentException | IllegalStateException e) {
             return ResponseEntity.badRequest().body(Map.of("erro", e.getMessage()));
         }
@@ -68,7 +69,7 @@ public class CorridaController {
         try {
             Long passageiroId = (Long) auth.getPrincipal();
             Corrida c = corridaService.aceitarContraproposta(id, passageiroId);
-            return ResponseEntity.ok(CorridaResponse.from(c));
+            return ResponseEntity.ok(CorridaResponse.from(c, true));
         } catch (IllegalArgumentException | IllegalStateException e) {
             return ResponseEntity.badRequest().body(Map.of("erro", e.getMessage()));
         }
@@ -82,7 +83,7 @@ public class CorridaController {
         try {
             Long passageiroId = (Long) auth.getPrincipal();
             Corrida c = corridaService.rejeitarContraproposta(id, passageiroId);
-            return ResponseEntity.ok(CorridaResponse.from(c));
+            return ResponseEntity.ok(CorridaResponse.from(c, true));
         } catch (IllegalArgumentException | IllegalStateException e) {
             return ResponseEntity.badRequest().body(Map.of("erro", e.getMessage()));
         }
@@ -201,12 +202,28 @@ public class CorridaController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<?> buscar(@PathVariable Long id) {
+    public ResponseEntity<?> buscar(Authentication auth, @PathVariable Long id) {
         try {
             Corrida c = corridaService.buscar(id);
-            return ResponseEntity.ok(CorridaResponse.from(c));
+            Long utilizadorId = (Long) auth.getPrincipal();
+            String tipo = tipo(auth);
+            if (!CorridaAcesso.podeVer(c, utilizadorId, tipo)) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(Map.of("erro", "Sem acesso a esta corrida."));
+            }
+            return ResponseEntity.ok(CorridaResponse.from(c,
+                    CorridaAcesso.veDadosPrivados(c, utilizadorId, tipo)));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("erro", e.getMessage()));
         }
+    }
+
+    private static String tipo(Authentication auth) {
+        return auth.getAuthorities().stream()
+                .map(a -> a.getAuthority())
+                .filter(a -> a.startsWith("ROLE_"))
+                .map(a -> a.substring(5))
+                .findFirst()
+                .orElse(null);
     }
 }

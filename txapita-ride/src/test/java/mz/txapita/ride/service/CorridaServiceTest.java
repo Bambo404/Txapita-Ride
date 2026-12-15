@@ -14,7 +14,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -91,5 +93,25 @@ class CorridaServiceTest {
                 IllegalStateException.class,
                 () -> corridaService.aceitar(12L, 9L)
         );
+    }
+
+    @Test
+    void aceitarRejeitaMotoristaSemPlanoOuNaoAprovado() {
+        doThrow(new IllegalStateException("Sem plano ativo."))
+                .when(motoristaService).validarPodeReceberCorridas(9L);
+
+        assertThrows(IllegalStateException.class, () -> corridaService.aceitar(12L, 9L));
+        verify(corridaRepository, never()).aceitarPendente(
+                any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void contraproporRejeitaMotoristaSemPlanoOuNaoAprovado() {
+        doThrow(new IllegalStateException("Apenas motoristas APROVADOS."))
+                .when(motoristaService).validarPodeReceberCorridas(9L);
+
+        assertThrows(IllegalStateException.class,
+                () -> corridaService.contrapropor(12L, 9L, java.math.BigDecimal.TEN));
+        verify(corridaRepository, never()).save(any());
     }
 }

@@ -196,6 +196,12 @@ function filtrarMotoristas(status) {
     carregarMotoristas();
 }
 
+function escapeHtml(valor) {
+    return String(valor == null ? '' : valor).replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+}
+
 function renderMotoristas() {
     const container = document.getElementById('lista-motoristas');
     if (!estado.motoristas.length) {
@@ -216,7 +222,7 @@ function renderMotoristas() {
     };
 
     container.innerHTML = estado.motoristas.map(m => {
-        const inicial = (m.nome || '?')[0].toUpperCase();
+        const inicial = escapeHtml((m.nome || '?')[0].toUpperCase());
         const acoes = m.status === 'PENDENTE'
             ? `<button class="btn-acao btn-aprovar" onclick="aprovarMotorista(${m.id})">✅ Aprovar</button>
                <button class="btn-acao btn-rejeitar" onclick="rejeitarMotorista(${m.id})">❌ Rejeitar</button>`
@@ -226,12 +232,12 @@ function renderMotoristas() {
             <div class="item-card">
                 <div class="item-avatar">${inicial}</div>
                 <div class="item-info">
-                    <div class="item-nome">${m.nome}</div>
+                    <div class="item-nome">${escapeHtml(m.nome)}</div>
                     <div class="item-detalhe">
-                        <span>📱 ${m.telefone}</span>
-                        <span>🛺 ${m.tipoVeiculo}</span>
-                        <span>⭐ ${m.avaliacaoMedia || 5.0}</span>
-                        <span class="item-tag ${tagMap[m.status] || ''}">${m.status}</span>
+                        <span>📱 ${escapeHtml(m.telefone)}</span>
+                        <span>🛺 ${escapeHtml(m.tipoVeiculo)}</span>
+                        <span>⭐ ${escapeHtml(m.avaliacaoMedia || 5.0)}</span>
+                        <span class="item-tag ${tagMap[m.status] || ''}">${escapeHtml(m.status)}</span>
                     </div>
                 </div>
                 <div class="item-acoes">${acoes}</div>
@@ -310,13 +316,13 @@ function renderPagamentos() {
     container.innerHTML = estado.pagamentos.map(p => `
         <div class="pagamento-card">
             <div class="pagamento-info">
-                <div class="pagamento-valor">${p.valorMeticais} MT</div>
-                <div class="item-nome">${p.motoristaNome}</div>
+                <div class="pagamento-valor">${escapeHtml(p.valorMeticais)} MT</div>
+                <div class="item-nome">${escapeHtml(p.motoristaNome)}</div>
                 <div class="pagamento-detalhe">
-                    <span>📱 ${p.motoristaTelefone}</span>
-                    <span>📋 ${p.tipoPlano}</span>
-                    <span>💰 ${p.metodoPagamento}</span>
-                    <span>🔖 ${p.referenciaTransacao || 'Sem ref.'}</span>
+                    <span>📱 ${escapeHtml(p.motoristaTelefone)}</span>
+                    <span>📋 ${escapeHtml(p.tipoPlano)}</span>
+                    <span>💰 ${escapeHtml(p.metodoPagamento)}</span>
+                    <span>🔖 ${escapeHtml(p.referenciaTransacao || 'Sem ref.')}</span>
                 </div>
             </div>
             <div class="item-acoes">
@@ -387,9 +393,9 @@ function renderPlanos() {
         <div class="plano-card ${p.destaque ? 'destaque' : ''}">
             <div class="plano-raio">${p.raioKm >= 999 ? '∞' : p.raioKm + 'km'}</div>
             <div class="plano-info">
-                <div class="plano-nome">${p.nome}</div>
-                <div class="plano-desc">${p.descricao || ''}</div>
-                ${p.textoPoupanca ? `<span class="plano-poupanca">💰 ${p.textoPoupanca}</span>` : ''}
+                <div class="plano-nome">${escapeHtml(p.nome)}</div>
+                <div class="plano-desc">${escapeHtml(p.descricao)}</div>
+                ${p.textoPoupanca ? `<span class="plano-poupanca">💰 ${escapeHtml(p.textoPoupanca)}</span>` : ''}
             </div>
             <div class="plano-preco">
                 <div class="plano-preco-valor">${p.precoMeticais.toFixed(0)} MT</div>
