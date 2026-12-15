@@ -50,6 +50,13 @@ public class NotificacaoService {
         );
     }
 
+    public void notificarAvisoMotorista(Long motoristaId, Object aviso) {
+        messagingTemplate.convertAndSend(
+                "/topic/motorista/" + motoristaId,
+                Map.of("evento", "AVISO_ADMIN", "aviso", aviso)
+        );
+    }
+
     public void broadcastMotoristas(String evento, Object dados) {
         messagingTemplate.convertAndSend(
                 "/topic/motoristas",
