@@ -1,5 +1,6 @@
 package mz.txapita.ride.security;
 
+import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -19,9 +20,11 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final EstadoContaService estadoContaService;
 
-    public JwtAuthenticationFilter(JwtService jwtService) {
+    public JwtAuthenticationFilter(JwtService jwtService, EstadoContaService estadoContaService) {
         this.jwtService = jwtService;
+        this.estadoContaService = estadoContaService;
     }
 
     @Override
@@ -38,11 +41,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String token = authHeader.substring(7);
         try {
-            String telefone = jwtService.extrairTelefone(token);
-            Long userId = jwtService.extrairUserId(token);
-            String tipo = jwtService.extrairTipo(token);
+            Claims claims = jwtService.validarAccessToken(token);
+            String telefone = claims.getSubject();
+            Long userId = claims.get("uid", Long.class);
+            String tipo = claims.get("tipo", String.class);
 
-            if (telefone != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+            if (telefone != null && SecurityContextHolder.getContext().getAuthentication() == null
+                    && estadoContaService.contaAtiva(tipo, userId)) {
                 var auth = new UsernamePasswordAuthenticationToken(
                         userId,
                         null,

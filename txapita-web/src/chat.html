@@ -57,7 +57,7 @@
     function addMensagem(msg) {
         const hora = new Date(msg.enviadoEm).toLocaleTimeString();
         chat.innerHTML += `<div class="msg">
-            <span class="autor">${msg.motoristaNome}</span>
+            <span class="autor">${escapeHtml(msg.motoristaNome || '')}</span>
             <span class="hora">${hora}</span>
             <div class="conteudo">${escapeHtml(msg.conteudo || '')}</div>
         </div>`;
@@ -89,7 +89,7 @@
         const socket = new SockJS(`${API}/ws`);
         stompClient = Stomp.over(socket);
         stompClient.debug = null;
-        stompClient.connect({}, () => {
+        stompClient.connect({ Authorization: 'Bearer ' + token }, () => {
             stompClient.subscribe('/topic/chat/' + salaAtual, (payload) => {
                 const msg = JSON.parse(payload.body);
                 addMensagem(msg);

@@ -44,7 +44,8 @@ server:
 # ============================================================
 app:
   jwt:
-    secret: "${APP_JWT_SECRET:dHhhcGl0YS1yaWRlLWRldi1zZWNyZXQta2V5LWNoYW5nZS1tZS1pbi1wcm9kdWN0aW9uLTEyMzQ1Njc4OTA=}"
+    # Obrigatório (base64, >= 256 bits). O perfil dev define um valor local.
+    secret: "${APP_JWT_SECRET:}"
     access-token-expiration-ms: 28800000
     refresh-token-expiration-ms: 604800000
   cors:
@@ -54,8 +55,11 @@ app:
       - "http://localhost:3000"
       - "http://localhost:5173"
   pagamento:
-    mpesa-numero: "84XXXXXXX"
-    emola-numero: "86XXXXXXX"
+    mpesa-numero: "${APP_PAGAMENTO_MPESA:84XXXXXXX}"
+    emola-numero: "${APP_PAGAMENTO_EMOLA:86XXXXXXX}"
+  admin:
+    email: "${APP_ADMIN_EMAIL:}"
+    senha: "${APP_ADMIN_SENHA:}"
   uploads:
     pasta: "${APP_UPLOADS_PASTA:${user.home}/txapita-uploads}"
     url-publica: "/uploads"

@@ -39,4 +39,6 @@ public interface CorridaRepository extends JpaRepository<Corrida, Long> {
                         @Param("pin") String pin);
 
     List<Corrida> findByStatus(StatusCorrida status);
+
+    Optional<Corrida> findByTokenPartilha(String tokenPartilha);
 }

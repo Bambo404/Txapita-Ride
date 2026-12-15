@@ -35,7 +35,7 @@ public class SecurityConfig {
                         .requestMatchers("/", "/passageiro.html", "/admin.html", "/chat.html",
                                 "/websocket.html", "/ajustar-mapa.html", "/teste-mapa.html",
                                 "/passageiro.css", "/passageiro.js", "/admin.css", "/admin.js",
-                                "/vendor/**", "/uploads/**", "/ws/**", "/ws-native/**").permitAll()
+                                "/vendor/**", "/ws/**", "/ws-native/**").permitAll()
                         .requestMatchers("/api/auth/**", "/api/admin/auth/login",
                                 "/api/locais/**", "/api/planos", "/api/estimativa",
                                 "/api/health", "/api/public/rota/**").permitAll()
@@ -57,10 +57,11 @@ public class SecurityConfig {
                         .hasAnyRole("PASSAGEIRO", "MOTORISTA", "ADMIN")
                         .requestMatchers("/api/corridas/**").authenticated()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/motorista/proximos").hasRole("ADMIN")
                         .requestMatchers("/api/motorista/**", "/api/assinaturas/**")
                         .hasRole("MOTORISTA")
-                        .requestMatchers("/api/chat/**")
-                        .hasAnyRole("PASSAGEIRO", "MOTORISTA")
+                        .requestMatchers("/api/chat/**").hasRole("MOTORISTA")
+                        .requestMatchers(HttpMethod.GET, "/uploads/**").hasAnyRole("MOTORISTA", "ADMIN")
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();

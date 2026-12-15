@@ -516,12 +516,18 @@ function pesquisarTexto(termo) {
     }, 200);
 }
 
+function escapeHtml(valor) {
+    return String(valor == null ? '' : valor).replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+}
+
 function renderResultados(lista, termo) {
     const resultados = document.getElementById('resultados-pesquisa');
     if (lista.length === 0) {
         resultados.innerHTML = `
             <div class="resultado-vazio">
-                Sem resultados para "${termo}"<br>
+                Sem resultados para "${escapeHtml(termo)}"<br>
                 <small style="opacity:0.6;">Tenta "Mercado" ou toca no mapa</small>
             </div>
         `;
@@ -540,8 +546,8 @@ function renderResultados(lista, termo) {
         <div class="resultado" onclick='selecionarLocal(${JSON.stringify(l).replace(/'/g, "&#39;")})'>
             <div class="resultado-icone">${ICONE_CAT[l.categoria] || '📍'}</div>
             <div class="resultado-info">
-                <div class="resultado-nome">${l.nome}</div>
-                <div class="resultado-desc">${l.descricao || l.categoria}</div>
+                <div class="resultado-nome">${escapeHtml(l.nome)}</div>
+                <div class="resultado-desc">${escapeHtml(l.descricao || l.categoria)}</div>
             </div>
         </div>
     `).join('');
@@ -806,7 +812,7 @@ function conectarWebSocket() {
         const socket = new SockJS(WS_URL);
         estado.stompClient = Stomp.over(socket);
         estado.stompClient.debug = null;
-        estado.stompClient.connect({}, () => {
+        estado.stompClient.connect({ Authorization: 'Bearer ' + estado.token }, () => {
             console.log('[WS] conectado');
         }, () => {
             setTimeout(conectarWebSocket, 5000);
@@ -846,9 +852,24 @@ function tratarAtualizacaoCorrida(corrida) {
 // ============================================================
 // ECRÃS ACEITE / VIAGEM
 // ============================================================
+// O PIN não vem nas mensagens WebSocket; só o passageiro o obtém pela API.
+async function carregarPin(corridaId) {
+    try {
+        const resp = await fetch(`${API}/api/corridas/${corridaId}`, { headers: authHeaders() });
+        if (!resp.ok) return;
+        const corrida = await resp.json();
+        if (corrida.pinValidacao) {
+            document.getElementById('pin-mostrado').textContent = corrida.pinValidacao;
+        }
+    } catch (e) {
+        console.warn('[PIN] erro', e);
+    }
+}
+
 function mostrarEcraAceite(corrida) {
     mostrarEcra('ecra-aceite');
     document.getElementById('pin-mostrado').textContent = corrida.pinValidacao || '----';
+    if (!corrida.pinValidacao) carregarPin(corrida.id);
     document.getElementById('motorista-nome').textContent =
         'Motorista #' + corrida.motoristaId;
     setTimeout(() => {
@@ -1154,14 +1175,28 @@ function abrirChatMotorista() {
 // ============================================================
 // PARTILHAR VIAGEM
 // ============================================================
-function partilharViagem() {
+async function partilharViagem() {
     if (!estado.corridaAtual) {
         toast('Sem viagem ativa para partilhar', 'aviso');
         return;
     }
 
     const corrida = estado.corridaAtual;
-    const url = `${window.location.origin}/rota.html?id=${corrida.id}`;
+    // O link usa um token aleatório (não o ID sequencial), que só o passageiro recebe da API.
+    let tokenPartilha = corrida.tokenPartilha;
+    if (!tokenPartilha) {
+        try {
+            const resp = await fetch(`${API}/api/corridas/${corrida.id}`, { headers: authHeaders() });
+            if (resp.ok) tokenPartilha = (await resp.json()).tokenPartilha;
+        } catch (e) {
+            console.warn('[PARTILHA] erro', e);
+        }
+    }
+    if (!tokenPartilha) {
+        toast('Não foi possível gerar o link de partilha', 'erro');
+        return;
+    }
+    const url = `${window.location.origin}/rota.html?t=${encodeURIComponent(tokenPartilha)}`;
     const texto = `🚖 Acompanha a minha viagem Txapita Ride em tempo real: ${url}`;
 
     // Tenta Web Share API (nativo em mobile)

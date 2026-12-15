@@ -21,3 +21,11 @@ services:
         value: https://txapita-web.pages.dev
       - key: APP_UPLOADS_PASTA
         value: /tmp/txapita-uploads
+      - key: APP_ADMIN_EMAIL
+        sync: false
+      - key: APP_ADMIN_SENHA
+        sync: false
+      - key: APP_PAGAMENTO_MPESA
+        sync: false
+      - key: APP_PAGAMENTO_EMOLA
+        sync: false

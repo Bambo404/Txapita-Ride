@@ -14,6 +14,10 @@ spring:
   jpa:
     show-sql: true     # Mostrar SQL no terminal durante desenvolvimento
 
+app:
+  jwt:
+    secret: "${APP_JWT_SECRET:dHhhcGl0YS1yaWRlLWRldi1zZWNyZXQta2V5LWNoYW5nZS1tZS1pbi1wcm9kdWN0aW9uLTEyMzQ1Njc4OTA=}"
+
 logging:
   level:
     org.springframework.security: TRACE
