@@ -1,9 +1,15 @@
 package mz.txapita.ride.controller;
 
+import jakarta.validation.Valid;
+import mz.txapita.ride.dto.DocumentosResponse;
+import mz.txapita.ride.dto.EnviarAvisoRequest;
 import mz.txapita.ride.entity.Motorista;
 import mz.txapita.ride.entity.StatusMotorista;
 import mz.txapita.ride.repository.MotoristaRepository;
+import mz.txapita.ride.service.AvisoService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -15,9 +21,12 @@ import java.util.Map;
 public class AdminMotoristasController {
 
     private final MotoristaRepository motoristaRepository;
+    private final AvisoService avisoService;
 
-    public AdminMotoristasController(MotoristaRepository motoristaRepository) {
+    public AdminMotoristasController(MotoristaRepository motoristaRepository,
+                                     AvisoService avisoService) {
         this.motoristaRepository = motoristaRepository;
+        this.avisoService = avisoService;
     }
 
     /**
@@ -62,9 +71,13 @@ public class AdminMotoristasController {
     public ResponseEntity<?> aprovar(@PathVariable Long id) {
         return motoristaRepository.findById(id)
                 .map(m -> {
+                    if (!Boolean.TRUE.equals(m.getDocumentosCompletos())) {
+                        return ResponseEntity.badRequest().body(Map.of("erro",
+                                "O motorista ainda não enviou todos os documentos."));
+                    }
                     m.setStatus(StatusMotorista.APROVADO);
                     motoristaRepository.save(m);
-                    return ResponseEntity.ok(Map.of("status", "APROVADO"));
+                    return ResponseEntity.ok(Map.<String, Object>of("status", "APROVADO"));
                 })
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -96,5 +109,35 @@ public class AdminMotoristasController {
                     return ResponseEntity.ok(Map.of("status", "BANIDO"));
                 })
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    /**
+     * Documentos submetidos pelo motorista (URLs servidos em /uploads, só com token).
+     */
+    @GetMapping("/{id}/documentos")
+    public ResponseEntity<?> documentos(@PathVariable Long id) {
+        return motoristaRepository.findById(id)
+                .<ResponseEntity<?>>map(m -> ResponseEntity.ok(DocumentosResponse.from(m)))
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/{id}/avisos")
+    public ResponseEntity<?> avisos(@PathVariable Long id) {
+        if (!motoristaRepository.existsById(id)) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(avisoService.listar(id));
+    }
+
+    @PostMapping("/{id}/avisos")
+    public ResponseEntity<?> enviarAviso(Authentication auth,
+                                         @PathVariable Long id,
+                                         @Valid @RequestBody EnviarAvisoRequest req) {
+        try {
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(avisoService.enviar((Long) auth.getPrincipal(), id, req));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("erro", e.getMessage()));
+        }
     }
 }

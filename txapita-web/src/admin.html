@@ -22,11 +22,11 @@
         </div>
         <div class="campo">
             <label>Email</label>
-            <input type="email" id="login-email" placeholder="admin@txapita.mz" value="admin@txapita.mz">
+            <input type="email" id="login-email" placeholder="admin@txapita.mz" autocomplete="username">
         </div>
         <div class="campo">
             <label>Palavra-passe</label>
-            <input type="password" id="login-senha" placeholder="••••••••" value="admin123">
+            <input type="password" id="login-senha" placeholder="••••••••" autocomplete="current-password">
         </div>
         <button class="btn-entrar" onclick="fazerLogin()">Entrar no painel</button>
         <p class="erro" id="login-erro"></p>
@@ -195,6 +195,16 @@
             </div>
         </div>
     </main>
+</div>
+
+<div id="modal" class="modal" onclick="if (event.target === this) fecharModal()">
+    <div class="modal-caixa">
+        <div class="modal-topo">
+            <h2 class="modal-titulo" id="modal-titulo"></h2>
+            <button class="btn-icon" onclick="fecharModal()" aria-label="Fechar">✕</button>
+        </div>
+        <div class="modal-corpo" id="modal-corpo"></div>
+    </div>
 </div>
 
 <div id="toast" class="toast"></div>
